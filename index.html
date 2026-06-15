@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stunden Rechner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0f1117;color:#f0f0f0;font-family:system-ui,sans-serif;min-height:100vh}
+nav{display:flex;background:#1a1d27;border-bottom:1px solid #2a2d3a;position:sticky;top:0;z-index:10}
+nav button{flex:1;padding:14px 4px;background:none;border:none;color:#888;font-size:12px;cursor:pointer;font-weight:600}
+nav button.active{color:#4f9cf9;border-bottom:2px solid #4f9cf9}
+.page{display:none;padding:20px;max-width:480px;margin:0 auto}
+.page.active{display:block}
+h2{font-size:20px;font-weight:700;margin-bottom:16px}
+label{font-size:13px;color:#888;margin-top:14px;margin-bottom:5px;display:block}
+input,select{background:#1a1d27;border:1px solid #2a2d3a;border-radius:10px;padding:13px 14px;color:#f0f0f0;font-size:16px;outline:none;width:100%}
+.row{display:flex;gap:10px}
+.half{flex:1}
+.zg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.zb{background:#1a1d27;border:2px solid #2a2d3a;border-radius:10px;padding:12px 8px;text-align:center;cursor:pointer;font-size:13px;transition:.2s}
+.zb.sel{border-color:#4f9cf9;background:#1a2f4a;color:#4f9cf9}
+.result{background:#1a2f4a;border:1px solid #2a4a6a;border-radius:14px;padding:20px;margin-top:16px;text-align:center;display:none}
+.result .big{font-size:40px;font-weight:700;color:#4f9cf9}
+.result .sub{color:#888;font-size:13px;margin-top:4px}
+.result .earn{font-size:22px;font-weight:700;color:#22c55e;margin-top:8px}
+.btn{background:#4f9cf9;color:#fff;border:none;border-radius:12px;padding:16px;font-size:16px;font-weight:700;cursor:pointer;width:100%;margin-top:12px}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-green{background:#22c55e}
+.btn-outline{background:none;border:1px solid #2a2d3a;color:#888;border-radius:12px;padding:12px;font-size:14px;cursor:pointer;width:100%;margin-top:8px}
+/* Table */
+.sum-bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:#1a1d27;border-radius:12px;padding:14px;margin-bottom:16px;text-align:center}
+.sn{font-size:22px;font-weight:700;color:#4f9cf9}
+.sl{font-size:11px;color:#666;margin-top:2px}
+.tbl-wrap{overflow-x:auto;border-radius:12px;background:#1a1d27}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:500px}
+th{padding:10px 8px;text-align:left;color:#888;font-weight:600;border-bottom:1px solid #2a2d3a;white-space:nowrap;background:#1a1d27}
+td{padding:10px 8px;border-bottom:1px solid #0f1117;font-size:12px}
+.del-btn{background:none;border:none;color:#ef4444;cursor:pointer;font-size:14px;padding:2px 6px}
+.zn{padding:2px 6px;border-radius:4px;font-size:10px;white-space:nowrap}
+.zn.n{background:#1a2a1a;color:#22c55e}
+.zn.s{background:#2a2a1a;color:#eab308}
+.zn.na{background:#1a1a2a;color:#818cf8}
+.zn.f{background:#2a1a1a;color:#ef4444}
+tfoot td{background:#1a2f4a;font-weight:700;color:#4f9cf9}
+.empty{text-align:center;padding:48px 20px;color:#555}
+.excel-btn{background:#22c55e;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.kunde-input{margin-top:0}
+</style>
+</head>
+<body>
+
+<nav>
+  <button class="active" onclick="go('add')">➕ Eintragen</button>
+  <button onclick="go('table')" id="tblBtn">📊 Tabelle (0)</button>
+</nav>
+
+<!-- ADD PAGE -->
+<div id="page-add" class="page active">
+  <h2>Stunden eintragen</h2>
+
+  <label>Datum</label>
+  <input type="date" id="datum">
+
+  <label>Kunde / Einsatzort</label>
+  <input type="text" id="kunde" placeholder="z.B. Caritas Paulstift" class="kunde-input">
+
+  <div class="row">
+    <div class="half">
+      <label>Von</label>
+      <input type="time" id="von" oninput="calc()">
+    </div>
+    <div class="half">
+      <label>Bis</label>
+      <input type="time" id="bis" oninput="calc()">
+    </div>
+  </div>
+
+  <label>Pause (Minuten)</label>
+  <input type="number" id="pause" value="30" min="0" oninput="calc()">
+
+  <label>Zuschlag</label>
+  <div class="zg">
+    <div class="zb sel" onclick="selZ(this,'normal')">⚪ Normal<br><small style="color:#888">17€/Std</small></div>
+    <div class="zb" onclick="selZ(this,'sonntag')">🟡 Sonntag<br><small style="color:#888">25.50€/Std</small></div>
+    <div class="zb" onclick="selZ(this,'nacht')">🌙 Nacht<br><small style="color:#888">21.25€/Std</small></div>
+    <div class="zb" onclick="selZ(this,'feiertag')">🔴 Feiertag<br><small style="color:#888">34€/Std</small></div>
+  </div>
+
+  <div class="result" id="result">
+    <div class="big" id="resHours">0</div>
+    <div class="sub" id="resSub">Stunden</div>
+    <div class="earn" id="resEarn">0€</div>
+  </div>
+
+  <button class="btn btn-green" id="saveBtn" onclick="save()" disabled>✅ Speichern</button>
+  <button class="btn-outline" onclick="resetForm()">🔄 Zurücksetzen</button>
+</div>
+
+<!-- TABLE PAGE -->
+<div id="page-table" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <h2 style="margin:0">Meine Stunden</h2>
+    <button class="excel-btn" onclick="exportExcel()">📥 Excel</button>
+  </div>
+  <div class="sum-bar" id="sumBar" style="display:none">
+    <div><div class="sn" id="sCount">0</div><div class="sl">Einsätze</div></div>
+    <div><div class="sn" id="sHours">0</div><div class="sl">Stunden</div></div>
+    <div><div class="sn" id="sEuro">0€</div><div class="sl">Verdienst</div></div>
+  </div>
+  <div class="tbl-wrap" id="tblWrap"></div>
+</div>
+
+<script>
+const RATES = {normal:17,sonntag:25.5,nacht:21.25,feiertag:34};
+const ZL = {normal:'Normal',sonntag:'Sonntag +50%',nacht:'Nacht +25%',feiertag:'Feiertag +100%'};
+const ZC = {normal:'n',sonntag:'s',nacht:'na',feiertag:'f'};
+
+let zuschlag = 'normal';
+let records = JSON.parse(localStorage.getItem('sz_records2')||'[]');
+
+// Set today
+document.getElementById('datum').value = new Date().toISOString().split('T')[0];
+
+function go(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('nav button')[['add','table'].indexOf(id)].classList.add('active');
+  if(id==='table') renderTable();
+}
+
+function selZ(el, z) {
+  document.querySelectorAll('.zb').forEach(b=>b.classList.remove('sel'));
+  el.classList.add('sel');
+  zuschlag = z;
+  calc();
+}
+
+function calc() {
+  const v = document.getElementById('von').value;
+  const b = document.getElementById('bis').value;
+  const p = parseInt(document.getElementById('pause').value)||0;
+  if(!v||!b) return null;
+  const [vh,vm] = v.split(':').map(Number);
+  const [bh,bm] = b.split(':').map(Number);
+  let mins = (bh*60+bm)-(vh*60+vm)-p;
+  if(mins<=0) mins += 24*60; // nächster Tag
+  if(mins<=0) return null;
+  const hrs = (mins/60).toFixed(2);
+  const rate = RATES[zuschlag];
+  const earn = (hrs*rate).toFixed(2);
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('resHours').textContent = hrs;
+  document.getElementById('resSub').textContent = `Std × ${rate}€/Std`;
+  document.getElementById('resEarn').textContent = earn + '€';
+  document.getElementById('saveBtn').disabled = false;
+  return {hrs, earn, rate};
+}
+
+function save() {
+  const r = calc();
+  if(!r) return;
+  const rec = {
+    id: Date.now(),
+    datum: document.getElementById('datum').value,
+    kunde: document.getElementById('kunde').value || '-',
+    von: document.getElementById('von').value,
+    bis: document.getElementById('bis').value,
+    pause: document.getElementById('pause').value,
+    stunden: r.hrs,
+    zuschlag,
+    rate: r.rate,
+    earn: r.earn,
+    savedAt: new Date().toISOString()
+  };
+  records.unshift(rec);
+  localStorage.setItem('sz_records2', JSON.stringify(records));
+  updateBadge();
+  resetForm();
+  go('table');
+}
+
+function del(id) {
+  if(!confirm('Eintrag löschen?')) return;
+  records = records.filter(r=>r.id!==id);
+  localStorage.setItem('sz_records2', JSON.stringify(records));
+  updateBadge();
+  renderTable();
+}
+
+function resetForm() {
+  document.getElementById('datum').value = new Date().toISOString().split('T')[0];
+  document.getElementById('kunde').value = '';
+  document.getElementById('von').value = '';
+  document.getElementById('bis').value = '';
+  document.getElementById('pause').value = '30';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('saveBtn').disabled = true;
+  document.querySelectorAll('.zb').forEach(b=>b.classList.remove('sel'));
+  document.querySelector('.zb').classList.add('sel');
+  zuschlag = 'normal';
+}
+
+function updateBadge() {
+  document.getElementById('tblBtn').textContent = `📊 Tabelle (${records.length})`;
+}
+
+function formatDate(str) {
+  if(!str) return '-';
+  const d = new Date(str);
+  return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+
+function renderTable() {
+  updateBadge();
+  if(records.length===0) {
+    document.getElementById('tblWrap').innerHTML = '<div class="empty">📊<br><br>Noch keine Einträge</div>';
+    document.getElementById('sumBar').style.display = 'none';
+    return;
+  }
+  const totalH = records.reduce((a,r)=>a+(parseFloat(r.stunden)||0),0).toFixed(1);
+  const totalE = records.reduce((a,r)=>a+(parseFloat(r.earn)||0),0).toFixed(2);
+  document.getElementById('sCount').textContent = records.length;
+  document.getElementById('sHours').textContent = totalH;
+  document.getElementById('sEuro').textContent = totalE+'€';
+  document.getElementById('sumBar').style.display = 'grid';
+
+  const rows = records.map(r=>`<tr>
+    <td>${formatDate(r.datum)}</td>
+    <td>${r.kunde}</td>
+    <td>${r.von}–${r.bis}</td>
+    <td><b>${r.stunden}</b></td>
+    <td><span class="zn ${ZC[r.zuschlag]||'n'}">${ZL[r.zuschlag]||'Normal'}</span></td>
+    <td><b>${r.earn}€</b></td>
+    <td><button class="del-btn" onclick="del(${r.id})">🗑</button></td>
+  </tr>`).join('');
+
+  document.getElementById('tblWrap').innerHTML = `<table>
+    <thead><tr><th>Datum</th><th>Kunde</th><th>Zeit</th><th>Std</th><th>Zuschlag</th><th>Betrag</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="3">GESAMT</td><td>${totalH}</td><td></td><td>${totalE}€</td><td></td></tr></tfoot>
+  </table>`;
+}
+
+function exportExcel() {
+  if(records.length===0){alert('Keine Daten!');return;}
+  const data = [
+    ['Datum','Kunde','Von','Bis','Pause (Min)','Stunden','Zuschlag','Stundenlohn (€)','Verdienst (€)'],
+    ...records.map(r=>[
+      formatDate(r.datum),r.kunde,r.von,r.bis,r.pause,
+      parseFloat(r.stunden),ZL[r.zuschlag]||'Normal',r.rate,parseFloat(r.earn)
+    ]),
+    [],
+    ['','','','','','GESAMT','','',records.reduce((a,r)=>a+(parseFloat(r.earn)||0),0).toFixed(2)]
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=[{wch:12},{wch:25},{wch:7},{wch:7},{wch:12},{wch:8},{wch:16},{wch:15},{wch:14}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Stunden 2026');
+  XLSX.writeFile(wb,`Stunden_Abdelali_${new Date().getFullYear()}.xlsx`);
+}
+
+updateBadge();
+</script>
+</body>
+</html>
