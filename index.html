@@ -43,6 +43,7 @@ td{padding:10px 8px;border-bottom:1px solid #0f1117;font-size:12px}
 .zn.s{background:#2a2a1a;color:#eab308}
 .zn.na{background:#1a1a2a;color:#818cf8}
 .zn.f{background:#2a1a1a;color:#ef4444}
+.zn.sa{background:#2a1a2a;color:#a855f7}
 tfoot td{background:#1a2f4a;font-weight:700;color:#4f9cf9}
 .empty{text-align:center;padding:48px 20px;color:#555}
 .excel-btn{background:#22c55e;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
@@ -83,9 +84,10 @@ tfoot td{background:#1a2f4a;font-weight:700;color:#4f9cf9}
   <label>Zuschlag</label>
   <div class="zg">
     <div class="zb sel" onclick="selZ(this,'normal')">⚪ Normal<br><small style="color:#888">17€/Std</small></div>
-    <div class="zb" onclick="selZ(this,'sonntag')">🟡 Sonntag<br><small style="color:#888">25.50€/Std</small></div>
-    <div class="zb" onclick="selZ(this,'nacht')">🌙 Nacht<br><small style="color:#888">21.25€/Std</small></div>
-    <div class="zb" onclick="selZ(this,'feiertag')">🔴 Feiertag<br><small style="color:#888">34€/Std</small></div>
+    <div class="zb" onclick="selZ(this,'sonntag')">🟡 Sonntag<br><small style="color:#888">25.50€/Std (+50%)</small></div>
+    <div class="zb" onclick="selZ(this,'nacht')">🌙 Nacht 00:00–06:00<br><small style="color:#888">21.25€/Std (+25%)</small></div>
+    <div class="zb" onclick="selZ(this,'feiertag')">🔴 Feiertag<br><small style="color:#888">34€/Std (+100%)</small></div>
+    <div class="zb" style="grid-column:1/-1" onclick="selZ(this,'samstag')">🟣 Samstag ab 14:00<br><small style="color:#888">21.25€/Std (+25%)</small></div>
   </div>
 
   <div class="result" id="result">
@@ -113,9 +115,9 @@ tfoot td{background:#1a2f4a;font-weight:700;color:#4f9cf9}
 </div>
 
 <script>
-const RATES = {normal:17,sonntag:25.5,nacht:21.25,feiertag:34};
-const ZL = {normal:'Normal',sonntag:'Sonntag +50%',nacht:'Nacht +25%',feiertag:'Feiertag +100%'};
-const ZC = {normal:'n',sonntag:'s',nacht:'na',feiertag:'f'};
+const RATES = {normal:17,sonntag:25.5,nacht:21.25,feiertag:34,samstag:21.25};
+const ZL = {normal:'Normal',sonntag:'Sonntag +50%',nacht:'Nacht 00–06 +25%',feiertag:'Feiertag +100%',samstag:'Samstag ab 14:00 +25%'};
+const ZC = {normal:'n',sonntag:'s',nacht:'na',feiertag:'f',samstag:'sa'};
 
 let zuschlag = 'normal';
 let records = JSON.parse(localStorage.getItem('sz_records2')||'[]');
